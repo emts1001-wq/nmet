@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102b46">
+<title>西島病院 救急車動態管理</title>
+<style>
+:root{--navy:#102b46;--blue:#176b9a;--green:#176b45;--orange:#a45a15;--purple:#7543a3;--bg:#f3f6fa;--ink:#172536;--muted:#64748b;--line:#dbe3ec}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+header{background:var(--navy);color:#fff;padding:20px 18px 18px}header .sub{font-size:12px;opacity:.78}header h1{font-size:20px;margin:5px 0 0}
+main{max-width:820px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 2px 8px #102b460a}
+.status{display:flex;align-items:center;justify-content:space-between;gap:10px}.pill{font-size:12px;border-radius:99px;padding:5px 10px;background:#e7f5ed;color:#176b45;font-weight:700}.pill.busy{background:#fff2df;color:#9a530e}
+.clock{font-size:clamp(28px,7vw,42px);font-weight:750;letter-spacing:.04em;font-variant-numeric:tabular-nums;margin-top:8px}.date{color:var(--muted);font-size:13px}
+h2{font-size:16px;margin:0 0 12px}.buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stage{border:0;border-radius:13px;min-height:86px;color:#fff;font-size:20px;font-weight:750;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;cursor:pointer;box-shadow:inset 0 -3px #0002}
+.stage small{font-size:11px;font-weight:500;opacity:.9}.stage:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+#btn0{background:var(--green)}#btn1{background:var(--blue)}#btn2{background:var(--orange)}#btn3{background:var(--purple)}
+.timeline{display:grid;gap:0}.event{display:grid;grid-template-columns:92px 1fr;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.event:last-child{border-bottom:0}.event strong{font-size:14px}.event time{font-variant-numeric:tabular-nums;font-weight:700}.event em{color:#94a3b8;font-style:normal}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}.metric{background:#f5f8fb;border-radius:10px;padding:10px}.metric span{display:block;color:var(--muted);font-size:11px}.metric b{font-size:17px;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:8px}.action{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 13px;font-weight:650;color:var(--ink);cursor:pointer}.action.primary{background:var(--navy);color:white;border-color:var(--navy)}.action.danger{color:#b42318;border-color:#f1c5c1}
+.history-item{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:9px}.history-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.history-head b{font-size:14px}.history-item p{margin:7px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+.note{font-size:12px;line-height:1.65;color:var(--muted)}.empty{color:var(--muted);font-size:13px;padding:12px 0}
+footer{text-align:center;color:#8290a1;font-size:11px;padding:8px 16px 24px}
+@media(min-width:650px){main{grid-template-columns:1.1fr .9fr;align-items:start} .wide{grid-column:1/-1}}
+</style>
+</head>
+<body>
+<header><div class="sub">NISHIJIMA HOSPITAL / DEMO</div><h1>救急車 動態管理</h1></header>
+<main>
+<section class="panel">
+ <div class="status"><h2 style="margin:0">現在の運行状況</h2><span id="status" class="pill">待機中</span></div>
+ <div id="clock" class="clock">--:--:--</div><div id="today" class="date"></div>
+ <p class="note" style="margin:12px 0 0">各ボタンを押すと、その時点の日時を記録します。記録順に操作してください。</p>
+</section>
+<section class="panel">
+ <h2>活動時刻の記録</h2>
+ <div class="buttons">
+  <button class="stage" id="btn0" onclick="record(0)">出動<small>出動時刻を記録</small></button>
+  <button class="stage" id="btn1" onclick="record(1)">現着<small>現場到着時刻を記録</small></button>
+  <button class="stage" id="btn2" onclick="record(2)">現発<small>現場出発時刻を記録</small></button>
+  <button class="stage" id="btn3" onclick="record(3)">病院着<small>活動終了・記録確定</small></button>
+ </div>
+ <div class="row" style="margin-top:12px"><button class="action" onclick="newActivity()">新しい活動を開始</button></div>
+</section>
+<section class="panel">
+ <h2>今回の活動記録</h2>
+ <div id="timeline" class="timeline"></div>
+ <div id="metrics" class="metrics"></div>
+ <div class="row" style="margin-top:13px">
+  <button class="action primary" onclick="copyReport()">報告文章をコピー</button>
+  <button class="action" onclick="saveCurrent()">途中記録を保存</button>
+ </div>
+ <p class="note">病院着を記録すると活動終了となり、履歴に確定保存されます。</p>
+</section>
+<section class="panel">
+ <h2>活動履歴</h2>
+ <div class="row">
+  <button class="action" onclick="exportCSV()">CSV出力</button>
+  <button class="action danger" onclick="clearHistory()">履歴を全削除</button>
+ </div>
+ <div id="history"></div>
+</section>
+<section class="panel wide">
+ <h2>デモ利用上の注意</h2>
+ <p class="note">これは操作確認用の試作品です。記録は開いたブラウザ内に保存され、他の端末とは共有されません。ブラウザのデータ消去・端末変更で記録が失われる場合があります。患者氏名、住所、カルテ番号、バイタルサイン等の患者情報は入力しないでください。実際の業務記録・本番運用には使用しないでください。</p>
+</section>
+</main>
+<footer>西島病院 救急車動態管理 試作品 v0.2 ｜ デモ専用</footer>
+<script>
+const labels=["出動","現着","現発","病院着"];
+let current={id:null,events:[],completed:false};
+let historyData=JSON.parse(localStorage.getItem("nishijima_demo_history")||"[]");
+const $=id=>document.getElementById(id);
+function pad(n){return String(n).padStart(2,"0")}
+function stamp(d){return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`}
+function shortTime(s){return s?s.slice(11,19):"未記録"}
+function duration(a,b){if(!a||!b)return null;let sec=Math.max(0,Math.round((new Date(b)-new Date(a))/1000));let h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;return h?`${h}時間${m}分`:m?`${m}分${s}秒`:`${s}秒`}
+function tick(){let d=new Date();$("clock").textContent=`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;$("today").textContent=`${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`}
+setInterval(tick,1000);tick();
+function persist(){localStorage.setItem("nishijima_demo_history",JSON.stringify(historyData))}
+function record(i){
+ if(current.completed)return;
+ if(i!==current.events.length){alert("記録順序を確認してください。次に押すボタンは「"+labels[current.events.length]+"」です。");return}
+ const d=new Date();current.events.push(stamp(d));
+ if(i===0)current.id="N-"+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+"-"+pad(d.getHours())+pad(d.getMinutes())+pad(d.getSeconds());
+ if(i===3){current.completed=true;historyData.unshift(JSON.parse(JSON.stringify(current)));persist()}
+ render();
+}
+function newActivity(){
+ if(current.events.length && !current.completed && !confirm("現在の未完了記録を終了せず、新しい活動を開始しますか？ 未完了記録は今回の画面から消えます。"))return;
+ current={id:null,events:[],completed:false};render();
+}
+function saveCurrent(){
+ if(!current.events.length){alert("記録がありません。");return}
+ const idx=historyData.findIndex(x=>x.id===current.id);
+ if(idx>=0)historyData[idx]=JSON.parse(JSON.stringify(current));else historyData.unshift(JSON.parse(JSON.stringify(current)));
+ persist();render();alert("この端末のブラウザに保存しました。");
+}
+function render(){
+ const n=current.events.length;
+ $("status").textContent=current.completed?"活動終了":n?"活動中":"待機中";
+ $("status").className="pill"+(n&&!current.completed?" busy":"");
+ for(let i=0;i<4;i++)$("btn"+i).disabled=current.completed||i!==n;
+ $("timeline").innerHTML=labels.map((l,i)=>`<div class="event"><strong>${l}</strong>${current.events[i]?`<time>${shortTime(current.events[i])}</time>`:"<em>未記録</em>"}</div>`).join("");
+ const e=current.events;
+ const vals=[["現場到着所要時間",duration(e[0],e[1])],["現場滞在時間",duration(e[1],e[2])],["搬送時間",duration(e[2],e[3])],["総活動時間",duration(e[0],e[3])]];
+ $("metrics").innerHTML=vals.map(([k,v])=>`<div class="metric"><span>${k}</span><b>${v||"—"}</b></div>`).join("");
+ renderHistory();
+}
+function report(x=current){
+ const e=x.events||[];
+ return ["【西島病院 救急車運行記録】",`活動ID：${x.id||"未確定"}`,`出動：${e[0]||"未記録"}`,`現着：${e[1]||"未記録"}`,`現発：${e[2]||"未記録"}`,`病院着（活動終了）：${e[3]||"未記録"}`,`現場到着所要時間：${duration(e[0],e[1])||"—"}`,`現場滞在時間：${duration(e[1],e[2])||"—"}`,`搬送時間：${duration(e[2],e[3])||"—"}`,`総活動時間：${duration(e[0],e[3])||"—"}`].join("\n");
+}
+async function copyReport(){if(!current.events.length){alert("記録がありません。");return}try{await navigator.clipboard.writeText(report());alert("報告文章をコピーしました。")}catch(e){prompt("以下をコピーしてください",report())}}
+function renderHistory(){
+ $("history").innerHTML=historyData.length?historyData.map((x,i)=>`<div class="history-item"><div class="history-head"><b>${x.id||"活動記録"} ${x.completed?"・確定":"・途中保存"}</b><button class="action" onclick="viewHistory(${i})">詳細・コピー</button></div><p>${x.events[0]||"—"}<br>病院着：${x.events[3]?shortTime(x.events[3]):"未記録"} ／ 総活動時間：${duration(x.events[0],x.events[3])||"—"}</p></div>`).join(""):'<div class="empty">保存された活動履歴はありません。</div>';
+}
+function viewHistory(i){const x=historyData[i];if(!x)return;alert(report(x));}
+function exportCSV(){
+ const rows=[["活動ID","出動","現着","現発","病院着","現場到着所要時間","現場滞在時間","搬送時間","総活動時間","状態"]];
+ historyData.forEach(x=>{let e=x.events;rows.push([x.id||"",...Array.from({length:4},(_,i)=>e[i]||""),duration(e[0],e[1])||"",duration(e[1],e[2])||"",duration(e[2],e[3])||"",duration(e[0],e[3])||"",x.completed?"確定":"途中保存"])});
+ const csv="\uFEFF"+rows.map(r=>r.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(",")).join("\r\n");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));a.download="西島病院_救急車動態履歴.csv";a.click();URL.revokeObjectURL(a.href);
+}
+function clearHistory(){if(!confirm("このブラウザに保存された履歴をすべて削除します。よろしいですか？"))return;historyData=[];persist();render()}
+render();
+</script>
+</body></html>
